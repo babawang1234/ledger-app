@@ -9,6 +9,8 @@
 <meta name="apple-mobile-web-app-title" content="分项账本" />
 <meta name="mobile-web-app-capable" content="yes" />
 <title>分项账本</title>
+<link rel="icon" type="image/svg+xml" href='data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Crect width=%22100%22 height=%22100%22 rx=%2222%22 fill=%22%234f46e5%22/%3E%3Ctext x=%2250%22 y=%2268%22 font-size=%2254%22 text-anchor=%22middle%22 fill=%22white%22 font-family=%22Arial%22%3E%E8%B4%A6%3C/text%3E%3C/svg%3E' />
+<link rel="apple-touch-icon" href='data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Crect width=%22100%22 height=%22100%22 rx=%2222%22 fill=%22%234f46e5%22/%3E%3Ctext x=%2250%22 y=%2268%22 font-size=%2254%22 text-anchor=%22middle%22 fill=%22white%22 font-family=%22Arial%22%3E%E8%B4%A6%3C/text%3E%3C/svg%3E' />
 <link rel="manifest" href='data:application/manifest+json,{"name":"分项账本","short_name":"账本","start_url":".","display":"standalone","background_color":"%23f4f5fb","theme_color":"%234f46e5","icons":[{"src":"data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Crect width=%22100%22 height=%22100%22 rx=%2222%22 fill=%22%234f46e5%22/%3E%3Ctext x=%2250%22 y=%2268%22 font-size=%2254%22 text-anchor=%22middle%22 fill=%22white%22 font-family=%22Arial%22%3E%E8%B4%A6%3C/text%3E%3C/svg%3E","sizes":"192x192","type":"image/svg+xml"}]}' />
 <style>
   :root {
@@ -43,6 +45,7 @@
     --line: #262a38; --income-soft: #12251e; --expense-soft: #2a1717;
     --shadow: 0 10px 30px rgba(0,0,0,0.4); --shadow-sm: 0 4px 14px rgba(0,0,0,0.3);
   }
+  .amount, .amt, .ptotal, .bstat .v, .sum-item .v, .fin-quote .p, .dca-out .v { font-variant-numeric: tabular-nums; }
   button { font-family: inherit; cursor: pointer; border: none; background: none; color: inherit; }
   input, select, textarea { font-family: inherit; font-size: 15px; color: var(--text); }
   .app { max-width: 520px; margin: 0 auto; min-height: 100vh; position: relative; padding-bottom: calc(var(--nav-h) + var(--safe-b) + 20px); }
@@ -221,6 +224,8 @@
   .ai-msg.ai { align-self: flex-start; background: var(--bg); border: 1px solid var(--line); border-bottom-left-radius: 4px; }
   .ai-row textarea { width: 100%; box-sizing: border-box; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; font-size: 14px; font-family: inherit; background: var(--bg); color: var(--text); resize: vertical; }
   .ai-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; }
+  .ai-checks { display: flex; flex-wrap: wrap; flex-direction: column; gap: 6px; align-items: flex-start; min-width: 0; }
+  .ai-checks .ai-check { white-space: nowrap; }
   .ai-check { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); cursor: pointer; }
   .ai-check input { margin: 0; }
   .ai-typing { color: var(--muted); font-size: 12.5px; padding: 2px 4px; }
@@ -393,7 +398,10 @@
       <div class="ai-chat" id="aiChat"><div class="ai-empty">先在右上角「设置密钥」填入 DeepSeek API Key，然后输入你的理财问题（如：结合当前行情，现在该开始定投吗？），AI 会结合你的账本与最新行情给出明确建议。</div></div>
       <div class="ai-row"><textarea id="aiInput" rows="2" placeholder="输入你的理财问题…"></textarea></div>
       <div class="ai-bar">
-        <label class="ai-check"><input type="checkbox" id="aiCtx" checked /> 附带上我的账本与行情</label>
+        <div class="ai-checks">
+          <label class="ai-check"><input type="checkbox" id="aiCtx" checked /> 附带上我的账本与行情</label>
+          <label class="ai-check"><input type="checkbox" id="aiWeb" /> 联网搜索最新信息</label>
+        </div>
         <button class="btn" onclick="finAIAsk()">发送</button>
       </div>
     </div>
@@ -545,8 +553,9 @@
   <div class="field">
     <label>外观</label>
     <div class="seg" id="themeSeg">
-      <button data-th="light" class="on">浅色</button>
+      <button data-th="light">浅色</button>
       <button data-th="dark">深色</button>
+      <button data-th="auto" class="on">跟随系统</button>
     </div>
   </div>
   <div class="field">
@@ -567,6 +576,13 @@
     <div class="muted f12" style="line-height:1.8;">
       数据仅保存在本机浏览器 (localStorage)，卸载/清理浏览器会丢失，请定期导出备份。<br/>
       安装到手机：iOS Safari 点「分享 → 添加到主屏幕」；Android Chrome 点「菜单 → 添加到主屏幕」，即可像 App 一样使用。
+    </div>
+  </div>
+  <div class="field">
+    <label>关于</label>
+    <div class="in-row">
+      <span class="muted f12">版本 v<span id="appVer">2.0.0</span> · 数据存于本机浏览器</span>
+      <button class="btn ghost" style="width:auto;padding:9px 16px;" onclick="checkUpdate()">检查更新</button>
     </div>
   </div>
   <button class="btn" onclick="closeSettings()">完成</button>
@@ -629,6 +645,7 @@
 (function(){
   "use strict";
   const KEY = 'ledger_v1';
+  const APP_VERSION = '2.0.0';
   const COLORS = ['#4f46e5','#7c3aed','#0ea5e9','#10b981','#f59e0b','#ef4444','#ec4899','#14b8a6','#8b5cf6','#f97316'];
   let state = load();
   let view = 'home';
@@ -760,8 +777,18 @@
     const balMap = projectBalanceMap();
     let html='';
     state.projects.forEach(p=> html += projectNodeHTML(p, balMap));
-    el.innerHTML = state.projects.length? html : empty('还没有项目，点「+ 新建项目」开始');
+    if(state.projects.length){ el.innerHTML = html; }
+    else{
+      el.innerHTML = '<div class="empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><path d="M12 11v4m-2-2h4"/></svg><div>还没有项目，点「+ 新建项目」开始</div><button class="btn ghost" style="width:auto;padding:10px 18px;margin-top:14px;" onclick="seedCommonProjects()">一键创建常用项目</button></div>';
+    }
     renderProjectChart();
+  }
+  function seedCommonProjects(){
+    const names=['餐饮','交通','购物','居住','娱乐','医疗','人情','其他'];
+    names.forEach(function(n){
+      state.projects.push({ id:uid(), name:n, color:COLORS[state.projects.length%COLORS.length], budget:0 });
+    });
+    persist(); render(); toast('已创建 8 个常用项目');
   }
 
   function projectNodeHTML(p, balMap){
@@ -850,7 +877,6 @@
         '<div style="width:100%;max-width:12px;height:'+(h)+'px;background:'+(data[i]>0?'linear-gradient(180deg,#7c3aed,#4f46e5)':'var(--line)')+';border-radius:5px 5px 2px 2px;" title="'+(i+1)+'日 ¥'+money(data[i])+'"></div></div>';
     }
     el.innerHTML = '<div style="height:150px;display:flex;align-items:flex-end;gap:3px;padding-top:10px;">'+bars+'</div><div style="display:flex;justify-content:space-between;margin-top:8px;font-size:10px;color:var(--muted);"><span>1</span><span>'+(days>15?Math.ceil(days/2):'')+'</span><span>'+days+'</span></div>';
-    if(max>0){ /* show max */ }
   }
 
   function renderDonut(m){
@@ -1063,7 +1089,8 @@
   });
 
   // ---------- theme ----------
-  function applyTheme(t){ document.body.classList.toggle('dark', t==='dark'); localStorage.setItem('ledger_theme',t); document.querySelectorAll('#themeSeg button').forEach(b=>b.classList.toggle('on',b.dataset.th===t)); }
+  function resolveDark(t){ return t==='dark' || (t!=='light' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches); }
+  function applyTheme(t){ document.body.classList.toggle('dark', resolveDark(t)); localStorage.setItem('ledger_theme',t); document.querySelectorAll('#themeSeg button').forEach(b=>b.classList.toggle('on',b.dataset.th===t)); }
 
   // ---------- filters / month ----------
   function shiftMonth(d){ statCursor=new Date(statCursor.getFullYear(), statCursor.getMonth()+d, 1); renderStats(); }
@@ -1555,10 +1582,21 @@
     try{ if(sessionStorage.getItem('app_unlocked')==='1') return; }catch(e){}
     const l=document.getElementById('lockScreen'); if(l) l.style.display='flex';
   }
-  function unlockCheck(){
+  async function hashPw(v){
+    try{
+      if(window.crypto && crypto.subtle){
+        const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('ledger:'+v));
+        return 'sha256:'+Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join('');
+      }
+    }catch(e){}
+    let h=5381; for(let i=0;i<v.length;i++){ h=((h<<5)+h+v.charCodeAt(i))>>>0; }
+    return 'djb2:'+h.toString(16);
+  }
+  async function unlockCheck(){
     const inp=document.getElementById('lockInput');
     let saved=''; try{ saved=localStorage.getItem(LOCK_STORE)||''; }catch(e){}
-    if(inp && inp.value===saved){
+    const ok = saved ? (inp && (inp.value===saved || saved===await hashPw(inp.value))) : false;
+    if(inp && ok){
       try{ sessionStorage.setItem('app_unlocked','1'); }catch(e){}
       const l=document.getElementById('lockScreen'); if(l) l.style.display='none';
       inp.value='';
@@ -1567,10 +1605,10 @@
       const e=document.getElementById('lockErr'); if(e) e.textContent='密码错误';
     }
   }
-  function saveLock(){
+  async function saveLock(){
     const el=document.getElementById('lockNew');
     const v=(el && el.value)||'';
-    try{ if(v){ localStorage.setItem(LOCK_STORE,v); } else { localStorage.removeItem(LOCK_STORE); } }catch(e){}
+    try{ if(v){ localStorage.setItem(LOCK_STORE, await hashPw(v)); } else { localStorage.removeItem(LOCK_STORE); } }catch(e){}
     if(el) el.value='';
     toast(v?'访问密码已设置':'已取消访问密码');
   }
@@ -1593,6 +1631,53 @@
     aiStoreSet(AI_LOG, JSON.stringify(aiLog));
     renderAiLog();
   }
+  function stripHtml(s){ try{ const d=document.createElement('div'); d.innerHTML=s||''; return (d.textContent||d.innerText||'').replace(/\s+/g,' ').trim(); }catch(e){ return (s||'').replace(/\s+/g,' ').trim(); } }
+  function fetchWithTimeout(u, ms){
+    const c=new AbortController();
+    const t=setTimeout(function(){ c.abort(); }, ms||8000);
+    return fetch(u,{signal:c.signal}).finally(function(){ clearTimeout(t); });
+  }
+  // 联网搜索：依次尝试 DuckDuckGo 即时答案、维基百科、Bing（经 CORS 代理），收集可用片段
+  async function webSearch(query){
+    const out=[]; const errs=[]; const seen={};
+    function add(s){ s=(s||'').replace(/\s+/g,' ').trim(); if(!s||seen[s]) return; seen[s]=1; out.push(s); }
+    try{
+      const r=await fetchWithTimeout('https://api.duckduckgo.com/?q='+encodeURIComponent(query)+'&format=json&no_html=1&skip_disambig=1',8000);
+      if(r.ok){
+        const j=await r.json();
+        if(j.AbstractText) add('摘要：'+j.AbstractText);
+        if(j.Answer) add('即时答案：'+stripHtml(j.Answer));
+        if(j.Definition) add('定义：'+j.Definition);
+        (j.RelatedTopics||[]).forEach(function(t){
+          if(t && t.Text) add(t.Text);
+          else if(t && t.Topics && t.Topics.length) t.Topics.forEach(function(x){ if(x && x.Text) add(x.Text); });
+        });
+      }
+    }catch(e){ errs.push('DuckDuckGo：'+e.message); }
+    try{
+      const r=await fetchWithTimeout('https://zh.wikipedia.org/w/api.php?action=query&list=search&srsearch='+encodeURIComponent(query)+'&srlimit=3&format=json&origin=*',8000);
+      if(r.ok){
+        const j=await r.json();
+        ((j && j.query && j.query.search)||[]).forEach(function(s){ add(s.title+'：'+stripHtml(s.snippet)); });
+      }
+    }catch(e){ errs.push('维基百科：'+e.message); }
+    try{
+      const target='https://www.bing.com/search?q='+encodeURIComponent(query)+'&setlang=zh-CN&count=6';
+      const r=await fetchWithTimeout('https://api.allorigins.win/raw?url='+encodeURIComponent(target),9000);
+      if(r.ok){
+        const html=await r.text();
+        const d=new DOMParser().parseFromString(html,'text/html');
+        let n=0;
+        d.querySelectorAll('.b_algo').forEach(function(li){
+          if(n>=6) return;
+          const a=li.querySelector('h2 a'); const p=li.querySelector('.b_caption p, p');
+          const title=a?(a.textContent||'').trim():''; const snip=p?(p.textContent||'').trim():'';
+          if(title){ add('网页：'+title+(snip?' — '+snip:'')); n++; }
+        });
+      }
+    }catch(e){ errs.push('网页搜索：'+e.message); }
+    return { text: out.slice(0,12).join('\n'), hasData: out.length>0, errs: errs };
+  }
   async function finAIAsk(){
     const inputEl=document.getElementById('aiInput');
     const q=(inputEl.value||'').trim();
@@ -1604,10 +1689,25 @@
     aiAppend('ai', '思考中…');
     const model=aiModelId();
     let sys='你是专业的理财顾问与投资分析助手。请结合用户提供的账本与行情数据，用简体中文给出明确、具体、可执行的分析与建议，并在涉及投资时明确提示风险（不构成任何收益保证）。数据不足时，直接指出需要用户补充什么。请紧扣前面的对话保持连贯，避免重复已经说过的内容。';
+    try{ sys += '\n\n今天日期：'+new Date().toLocaleDateString('zh-CN',{year:'numeric',month:'long',day:'numeric',weekday:'long'})+'（北京时间）。'; }catch(e){}
+    sys += '\n回答规则：直接回答用户问题，不要以「无法联网」作为拒绝理由。若本次消息里附带了实时行情或「联网搜索结果」，优先基于这些资料作答并注明来源；若没有这些资料、而问题涉及会变化的实时数据（如最新股价、汇率、新闻），就基于你最新掌握的知识给出答案，并简短补充「以最新官方数据为准」，但不要因此拒绝回答。';
     const memo=aiStoreGet(AI_MEMORY_STORE).trim();
     if(memo) sys += '\n\n【用户的长期记忆】'+memo+'\n请在相关回答中始终参考以上信息，保持对这个用户的持续了解。';
     const withCtx=document.getElementById('aiCtx') && document.getElementById('aiCtx').checked;
     const cur = withCtx ? (q+'\n\n'+buildAiContext()) : q;
+    // 联网搜索：勾选后在调用模型前先抓取实时信息注入
+    const aiWebEl=document.getElementById('aiWeb');
+    if(aiWebEl && aiWebEl.checked){
+      aiLog[aiLog.length-1]={role:'ai', content:'正在联网搜索最新信息…'};
+      aiStoreSet(AI_LOG, JSON.stringify(aiLog));
+      renderAiLog();
+      const sr=await webSearch(q);
+      if(sr.hasData){
+        sys += '\n\n【联网搜索结果（来自实时网络）】\n'+sr.text+'\n\n请优先基于以上搜索结果回答用户，并在引用时简要说明「来自联网搜索」。若搜索结果与你的内置知识有出入，以搜索结果为准并指出差异。';
+      }else{
+        sys += '\n\n（提示：用户开启了联网搜索，但本次实时抓取未成功'+(sr.errs.length?('，原因：'+sr.errs.join('；')):'')+'。请直接基于你的知识作答，在涉及实时数据时提示「以最新数据为准」，不要提「无法联网」。）';
+      }
+    }
     const messages=[{role:'system',content:sys}];
     // 多轮上下文：带上最近 16 条历史（去掉刚占位的"思考中…"）
     aiLog.slice(0,-2).slice(-16).forEach(function(m){
@@ -1647,13 +1747,49 @@
     }
   }
 
+  function checkUpdate(){
+    if('serviceWorker' in navigator){
+      navigator.serviceWorker.getRegistration().then(function(r){
+        if(r){ r.update(); toast('正在检查更新…'); }
+        else { toast('已是最新版本 v'+APP_VERSION); }
+      }).catch(function(){ location.reload(); });
+    } else { location.reload(); }
+  }
+
   // ---------- init ----------
-  applyTheme(localStorage.getItem('ledger_theme')||'light');
+  applyTheme(localStorage.getItem('ledger_theme')||'auto');
   render();
   renderAiLog();
   renderAiBalance();
   renderAiUsage();
   checkLock();
+
+  // 版本号展示
+  const verEl=document.getElementById('appVer'); if(verEl) verEl.textContent=APP_VERSION;
+
+  // 跟随系统：系统深浅色变化时自动切换
+  if(window.matchMedia){
+    const mq=window.matchMedia('(prefers-color-scheme: dark)');
+    const onMq=function(){ if((localStorage.getItem('ledger_theme')||'auto')==='auto'){ document.body.classList.toggle('dark', mq.matches); } };
+    if(mq.addEventListener) mq.addEventListener('change', onMq);
+  }
+
+  // Service Worker：手机端打开自动更新到最新版 + 离线可用
+  if('serviceWorker' in navigator && location.protocol!=='file:'){
+    window.addEventListener('load', function(){
+      navigator.serviceWorker.register('sw.js').then(function(reg){
+        reg.addEventListener('updatefound', function(){
+          const nw=reg.installing; if(!nw) return;
+          nw.addEventListener('statechange', function(){
+            if(nw.state==='installed' && navigator.serviceWorker.controller){
+              toast('已更新到新版，正在刷新…');
+              setTimeout(function(){ location.reload(); }, 800);
+            }
+          });
+        });
+      }).catch(function(){});
+    });
+  }
 
   // expose for inline onclick
   window.switchView=switchView; window.openRecord=openRecord; window.openEdit=openEdit; window.saveRecord=saveRecord; window.delRecord=delRecord;
@@ -1664,6 +1800,7 @@
   window.refreshFinance=refreshFinance; window.calcDca=calcDca; window.runStockScan=runStockScan; window.initFinance=initFinance;
   window.openAiSettings=openAiSettings; window.saveAiSettings=saveAiSettings; window.finAIAsk=finAIAsk; window.queryAiBalance=queryAiBalance;
   window.toggleAiCustom=toggleAiCustom; window.saveLock=saveLock; window.unlockCheck=unlockCheck;
+  window.checkUpdate=checkUpdate; window.seedCommonProjects=seedCommonProjects;
 })();
 </script>
 </body>
