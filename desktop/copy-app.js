@@ -6,7 +6,7 @@ const root = path.join(__dirname, '..');
 const out = path.join(__dirname, 'app');
 
 fs.mkdirSync(out, { recursive: true });
-['ledger.html', 'index.html'].forEach(function(f){
+['ledger.html', 'index.html', 'icon.svg', 'icon.png'].forEach(function(f){
   const src = path.join(root, f);
   if(fs.existsSync(src)) fs.copyFileSync(src, path.join(out, f));
 });

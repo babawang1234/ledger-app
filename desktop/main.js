@@ -7,8 +7,9 @@ function createWindow(){
     height: 900,
     minWidth: 960,
     minHeight: 640,
-    backgroundColor: '#0b0b0d',
+    backgroundColor: '#ffffff',
     title: '理财本',
+    icon: path.join(__dirname, 'app', 'icon.png'),
     autoHideMenuBar: true,
     webPreferences: { contextIsolation: true, nodeIntegration: false, spellcheck: false }
   });
