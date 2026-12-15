@@ -8,7 +8,7 @@
   "private": true,
   "scripts": {
     "start": "node copy-app.js && electron .",
-    "dist": "node copy-app.js && electron-builder --win nsis portable"
+    "dist": "node copy-app.js && electron-builder --win --dir && \"%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -NoProfile -ExecutionPolicy Bypass -File patch-icon.ps1 -Target \"dist\\win-unpacked\\理财本.exe\" && electron-builder --win nsis portable --prepackaged dist/win-unpacked && \"%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -NoProfile -ExecutionPolicy Bypass -File patch-icon.ps1 -Target \"dist\\*.exe\""
   },
   "devDependencies": {
     "electron": "^33.2.0",
