@@ -1,14 +1,14 @@
 {
   "name": "licaiben",
   "productName": "理财本",
-  "version": "5.1.0",
+  "version": "5.1.1",
   "description": "理财本 · 收款与行情桌面端",
   "main": "main.js",
   "author": "babawang1234",
   "private": true,
   "scripts": {
     "start": "node copy-app.js && electron .",
-    "dist": "node copy-app.js && electron-builder --win --dir && \"%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -NoProfile -ExecutionPolicy Bypass -File patch-icon.ps1 -Target \"dist\\win-unpacked\\理财本.exe\" && electron-builder --win nsis portable --prepackaged dist/win-unpacked && \"%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -NoProfile -ExecutionPolicy Bypass -File patch-icon.ps1 -Target \"dist\\*.exe\""
+    "dist": "node copy-app.js && electron-builder --win --dir && \"%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -NoProfile -ExecutionPolicy Bypass -File patch-icon.ps1 -Target \"dist\\win-unpacked\\*.exe\" && electron-builder --win nsis portable --prepackaged dist/win-unpacked && \"%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -NoProfile -ExecutionPolicy Bypass -File patch-icon.ps1 -Target \"dist\\*.exe\""
   },
   "devDependencies": {
     "electron": "^33.2.0",

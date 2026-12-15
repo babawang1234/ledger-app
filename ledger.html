@@ -305,6 +305,9 @@
     <input id="lockInput" type="password" placeholder="请输入访问密码" autocomplete="off" onkeydown="if(event.key==='Enter')unlockCheck()" />
     <button class="btn" onclick="unlockCheck()">解锁</button>
     <div class="muted f12" id="lockErr" style="color:#ef4444;min-height:16px;margin-top:8px;"></div>
+    <div class="muted f12" style="margin-top:6px;">
+      <span style="text-decoration:underline;cursor:pointer;" onclick="forgetLock()">忘记密码？清除本机密码</span>
+    </div>
   </div>
 </div>
 
@@ -312,7 +315,7 @@
 (function(){
   "use strict";
   const KEY = 'ledger_v1';
-  const APP_VERSION = '5.1.0';
+  const APP_VERSION = '5.1.1';
   const COLORS = ['#d4af37','#b8860b','#0ea5e9','#10b981','#f59e0b','#ef4444','#e6c15c','#14b8a6','#c9a227','#f97316'];
   let state = load();
   let view = 'home';
@@ -1027,6 +1030,12 @@
       document.getElementById('lockErr').textContent='密码错误';
     }
   }
+  function forgetLock(){
+    if(!confirm('清除本机访问密码？账本数据不会被删除。')) return;
+    try{ localStorage.removeItem(LOCK_STORE); sessionStorage.setItem('app_unlocked','1'); }catch(e){}
+    document.getElementById('lockScreen').style.display='none';
+    toast('已清除本机密码');
+  }
   async function saveLock(){
     const el=document.getElementById('lockNew');
     const v=(el && el.value)||'';
@@ -1223,7 +1232,7 @@
   window.openPending=openPending; window.savePending=savePending; window.delPending=delPending; window.settlePending=settlePending;
   window.refreshFinance=refreshFinance; window.saveHolds=saveHolds; window.runScan=runScan;
   window.openSettings=openSettings; window.closeSettings=closeSettings; window.exportData=exportData; window.exportCSV=exportCSV;
-  window.importData=importData; window.clearAll=clearAll; window.saveLock=saveLock; window.unlockCheck=unlockCheck; window.checkUpdate=checkUpdate;
+  window.importData=importData; window.clearAll=clearAll; window.saveLock=saveLock; window.unlockCheck=unlockCheck; window.checkUpdate=checkUpdate; window.forgetLock=forgetLock;
   window.syncSave=syncSave; window.syncClear=syncClear;
 })();
 </script>
