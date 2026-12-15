@@ -1,6 +1,6 @@
-// 马内 Service Worker — 网络优先，离线兜底
+// 理财本 Service Worker — 网络优先，离线兜底
 // 策略：页面(navigate)请求走网络，成功即更新缓存并返回；失败才回退缓存，保证手机端打开永远是最新版本
-const CACHE = 'ledger-app-v3';
+const CACHE = 'ledger-app-v5';
 const PRECACHE = ['./', './index.html', './ledger.html'];
 
 self.addEventListener('install', (e) => {

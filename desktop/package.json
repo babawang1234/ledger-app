@@ -1,0 +1,32 @@
+{
+  "name": "licaiben",
+  "productName": "理财本",
+  "version": "5.0.0",
+  "description": "理财本 · 收款与行情桌面端",
+  "main": "main.js",
+  "author": "babawang1234",
+  "private": true,
+  "scripts": {
+    "start": "node copy-app.js && electron .",
+    "dist": "node copy-app.js && electron-builder --win nsis portable"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.babawang.licaiben",
+    "productName": "理财本",
+    "directories": { "output": "dist" },
+    "files": ["main.js", "app/**", "package.json"],
+    "win": { "target": ["nsis", "portable"], "signAndEditExecutable": false },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "shortcutName": "理财本",
+      "artifactName": "licaiben-setup-${version}.${ext}"
+    },
+    "portable": { "artifactName": "licaiben-portable-${version}.${ext}" }
+  }
+}
