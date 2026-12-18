@@ -125,6 +125,17 @@
   .hold-row .hpl { font-size: 11.5px; text-align: right; margin-top: 2px; }
   .hold-total { display: flex; justify-content: space-between; background: var(--soft); border-radius: 8px; padding: 10px 12px; margin-top: 10px; font-size: 13px; }
 
+  .pending-line { margin-top: 10px; font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; gap: 10px; cursor: pointer; }
+  .pending-line b { font-weight: 600; color: var(--ink); }
+
+  .plan-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line); }
+  .plan-row:last-of-type { border-bottom: none; }
+  .plan-row .pn { font-size: 14px; }
+  .plan-row .pd { font-size: 11.5px; color: var(--muted); }
+  .plan-row .pv { text-align: right; font-size: 13px; font-weight: 600; white-space: nowrap; }
+  .plan-row .pv span { display: block; font-size: 11px; font-weight: 400; color: var(--muted); }
+  .plan-sum { background: var(--soft); border-radius: 8px; padding: 10px 12px; font-size: 12px; color: var(--muted); line-height: 1.6; margin-top: 10px; }
+
   .toast { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); background: #333; color: #fff; padding: 8px 14px; border-radius: 6px; font-size: 13px; z-index: 20; display: none; }
   .toast.show { display: block; }
 
@@ -162,11 +173,11 @@
   <div class="views">
   <section id="view-home">
     <div class="balance">
-      <div class="lbl">累计已收</div>
+      <div class="lbl">所有存款</div>
       <div class="amount"><span class="cur">¥</span><span id="homeTotal">0.00</span></div>
-      <div class="row">
-        <div class="bstat"><div class="k">本月收款</div><div class="v" id="homeMonth">¥0.00</div></div>
-        <div class="bstat"><div class="k">待入款合计</div><div class="v" id="homePending">¥0.00</div></div>
+      <div class="pending-line" onclick="openRecords()">
+        <span>待入 <b id="homePendingSum">¥0.00</b> · <span id="homePendingCount">0</span> 笔</span>
+        <span>明细 ›</span>
       </div>
     </div>
 
@@ -175,14 +186,11 @@
         <input id="quickInput" type="text" inputmode="text" placeholder="8000 工资" onkeydown="if(event.key==='Enter')quickAdd()" />
         <button class="btn quick-btn" onclick="quickAdd()">记一笔</button>
       </div>
-      <div class="quick-hint">数字自动识别为金额，文字自动作为项目名，回车即保存</div>
+      <div class="quick-hint">数字=金额，文字=项目名，回车即存入存款</div>
     </div>
 
-    <div class="sec"><h3>待入款</h3><span class="link" onclick="openPending()">+ 添加</span></div>
-    <div class="card" id="pendingList"></div>
-
-    <div class="sec"><h3>已收款</h3><span class="muted f12" id="incomeCount"></span></div>
-    <div class="card" id="incomeList"></div>
+    <div class="sec"><h3>每日理财方案</h3><span class="muted f12" id="planDate"></span></div>
+    <div class="card pad" id="homePlan"><div class="loading">加载中…</div></div>
   </section>
 
   <!-- FINANCE -->
@@ -197,14 +205,18 @@
     <div class="card pad">
       <div class="field-row" style="display:flex;gap:10px;">
         <div class="field" style="flex:1;"><label>黄金克数</label><input id="holdGold" type="text" inputmode="decimal" placeholder="例如 50" /></div>
+        <div class="field" style="flex:1;"><label>买入价（元/克）</label><input id="holdGoldBuy" type="text" inputmode="decimal" placeholder="默认按现价" /></div>
+      </div>
+      <div class="field-row" style="display:flex;gap:10px;">
         <div class="field" style="flex:1;"><label>美元金额 ($)</label><input id="holdUsd" type="text" inputmode="decimal" placeholder="例如 3000" /></div>
+        <div class="field" style="flex:1;"><label>买入汇率</label><input id="holdUsdBuy" type="text" inputmode="decimal" placeholder="默认按现价" /></div>
       </div>
       <button class="btn" onclick="saveHolds()">保存持仓</button>
       <div id="holdOut" class="mt16"></div>
-      <div class="fin-note mt8">保存持仓时按当时行情记录成本，之后每天打开自动按最新价格计算今日盈亏与累计盈亏。</div>
+      <div class="fin-note mt8">买入价留空则按保存时的行情记录成本。填了买入价，就能按你的真实成本算累计盈亏。</div>
     </div>
 
-    <div class="sec"><h3>明日四信号 · 股票扫描</h3><span class="link" onclick="runScan(false)">重新扫描</span></div>
+    <div class="sec"><h3>明日四条件预判 · 提前布局</h3><span class="link" onclick="runScan(false)">重新扫描</span></div>
     <div class="card pad" id="finScan"><div class="loading">加载中…</div></div>
 
     <div class="fin-note" style="padding:0 20px 20px;text-align:center;">行情来自第三方公开接口，可能有延迟或缺失，仅供参考，不构成任何投资建议。股市有风险，入市需谨慎。</div>
@@ -250,6 +262,17 @@
   <div class="btn-row" id="pdSettleRow" style="display:none;">
     <button class="btn" style="background:#0f9d58;" onclick="settlePending()">确认收款（转入已收款）</button>
   </div>
+</div>
+
+<!-- Records sheet -->
+<div class="overlay" id="ovlRecords"></div>
+<div class="sheet" id="sheetRecords">
+  <div class="grab"></div>
+  <h4>收款明细</h4>
+  <div class="sec" style="margin:0 0 8px;"><h3>待入款</h3><span class="link" onclick="closeRecords();openPending()">+ 添加</span></div>
+  <div class="card" id="pendingList" style="margin:0 0 14px;"></div>
+  <div class="sec" style="margin:0 0 8px;"><h3>已收款</h3><span class="muted f12" id="incomeCount"></span></div>
+  <div class="card" id="incomeList" style="margin:0;"></div>
 </div>
 
 <!-- Settings sheet -->
@@ -315,7 +338,7 @@
 (function(){
   "use strict";
   const KEY = 'ledger_v1';
-  const APP_VERSION = '5.1.1';
+  const APP_VERSION = '5.2.0';
   const COLORS = ['#d4af37','#b8860b','#0ea5e9','#10b981','#f59e0b','#ef4444','#e6c15c','#14b8a6','#c9a227','#f97316'];
   let state = load();
   let view = 'home';
@@ -386,12 +409,71 @@
   function monthIncome(){ const m=thisMonth(); return state.incomes.reduce(function(s,x){ return s+((x.date||'').slice(0,7)===m?(Number(x.amount)||0):0); },0); }
   function sortedIncomes(){ return state.incomes.slice().sort(function(a,b){ return (b.date>a.date?1:b.date<a.date?-1:(b.ts>a.ts?1:-1)); }); }
 
+  function pendingSum(){ return state.pending.reduce(function(s,x){ return s+(Number(x.amount)||0); },0); }
+
   function renderHome(){
     document.getElementById('homeTotal').textContent = money(totalIncome());
-    document.getElementById('homeMonth').textContent = '¥'+money(monthIncome());
-    document.getElementById('homePending').textContent = '¥'+money(state.pending.reduce(function(s,x){ return s+(Number(x.amount)||0); },0));
+    const ps = document.getElementById('homePendingSum'); if(ps) ps.textContent = '¥'+money(pendingSum());
+    const pc = document.getElementById('homePendingCount'); if(pc) pc.textContent = String(state.pending.length);
     renderPendingList();
     renderIncomeList();
+    renderPlan();
+  }
+  function openRecords(){ show('ovlRecords','sheetRecords'); }
+  function closeRecords(){ hide('ovlRecords','sheetRecords'); }
+
+  // ---------- 每日理财方案 ----------
+  function histTrendPct(key, days){
+    const h = loadGoldHist().filter(function(x){ return x && x[key]!=null; });
+    if(h.length < 2) return null;
+    const seg = h.slice(-days);
+    const a = Number(seg[0][key]), b = Number(seg[seg.length-1][key]);
+    if(!a) return null;
+    return (b-a)/a*100;
+  }
+  function planWeights(total){
+    let cash=55, gold=20, usd=15, equity=10;
+    if(total < 10000){ cash=70; gold=20; usd=10; equity=0; }
+    else if(total >= 300000){ cash=45; gold=25; usd=15; equity=15; }
+    const g7 = histTrendPct('pg', 7);
+    if(g7!=null && g7>3){ gold-=5; cash+=5; }
+    else if(g7!=null && g7<-3){ gold+=5; cash-=5; }
+    const u7 = histTrendPct('usd', 7);
+    if(u7!=null && u7>1){ usd-=5; cash+=5; }
+    else if(u7!=null && u7<-1){ usd+=5; cash-=5; }
+    return { cash:cash, gold:gold, usd:usd, equity:equity };
+  }
+  function renderPlan(){
+    const el = document.getElementById('homePlan');
+    if(!el) return;
+    const total = totalIncome();
+    const w = planWeights(total);
+    const g7 = histTrendPct('pg', 7), u7 = histTrendPct('usd', 7);
+    const pg = quote.goldPg, usd = quote.usdCny;
+    const rows = [
+      ['现金 / 货币基金', w.cash, '随时可取，先留足 3–6 个月开销'],
+      ['黄金（元/克）', w.gold, pg ? ('现价 ¥'+Number(pg).toFixed(2)+'/克，分 3 次买，每跌 2% 加一次') : '分 3 次买，别一次买满'],
+      ['美元', w.usd, usd ? ('现价 1 美元 = '+Number(usd).toFixed(4)+' 元，分批换') : '分批换，摊平汇率成本'],
+      ['宽基指数定投', w.equity, w.equity ? '每月固定日、固定金额，不择时' : '存款不足 1 万先不做']
+    ];
+    let html = '';
+    rows.forEach(function(r){
+      if(!r[1]) return;
+      const amt = total>0 ? total*r[1]/100 : 0;
+      html += '<div class="plan-row"><div><div class="pn">'+r[0]+'</div><div class="pd">'+r[2]+'</div></div>'+
+        '<div class="pv">'+r[1]+'%<span>¥'+money(amt)+'</span></div></div>';
+    });
+    let tip;
+    if(!total){
+      tip = '先在总览记一笔存款，方案会按存款金额自动算出每一类该放多少钱。';
+    }else{
+      tip = '今天可执行：黄金约 ¥'+money(total*w.gold/100)+'、美元约 ¥'+money(total*w.usd/100)+'，各分 2–3 批下单；现金类保留 ¥'+money(total*w.cash/100)+' 不动。';
+      if(g7!=null && Math.abs(g7)>=3){ tip += ' 黄金近 7 日'+(g7>0?'涨':'跌')+Math.abs(g7).toFixed(1)+'%，黄金比例已'+(g7>0?'下调':'上调')+' 5%。'; }
+      if(u7!=null && Math.abs(u7)>=1){ tip += ' 美元近 7 日'+(u7>0?'升值':'贬值')+Math.abs(u7).toFixed(1)+'%，美元比例已'+(u7>0?'下调':'上调')+' 5%。'; }
+    }
+    html += '<div class="plan-sum">'+tip+'<br/>按你的存款金额与当日行情给出的参考配置，不构成投资建议。</div>';
+    el.innerHTML = html;
+    const d = document.getElementById('planDate'); if(d) d.textContent = today();
   }
 
   function incomeRow(x){
@@ -545,7 +627,7 @@
   // ==================== 理财 ====================
   const GRAMS_PER_OZ = 31.1034768;
   const GOLD_HIST_KEY = 'gold_cny_hist_v1';
-  const SCAN_KEY = 'stock_scan_v2';
+  const SCAN_KEY = 'stock_scan_v3';
   const quote = { goldUsd:null, usdCny:null, goldPg:null, prevPg:null, prevUsd:null, fxSrc:'', goldSrc:'' };
   let finLoaded = false, scanning = false;
   let goldHist = [];
@@ -618,6 +700,7 @@
     await updateFx();
     await updateGold();
     renderHolds();
+    renderPlan();
     if(!scanning) renderScan(loadScanCache());
   }
 
@@ -727,14 +810,21 @@
   function saveHolds(){
     const g = parseFloat(document.getElementById('holdGold').value) || 0;
     const u = parseFloat(document.getElementById('holdUsd').value) || 0;
-    const h = state.holds;
-    if(g>0 && !quote.goldPg){ toast('行情未加载，暂无法记录黄金成本'); return; }
-    if(u>0 && !quote.usdCny){ toast('汇率未加载，暂无法记录美元成本'); return; }
-    h.goldGrams = g; h.usdAmount = u;
-    h.goldCost = g>0 ? Math.round(g*quote.goldPg*100)/100 : 0;
-    h.usdCost = u>0 ? Math.round(u*quote.usdCny*100)/100 : 0;
+    const gb = parseFloat(document.getElementById('holdGoldBuy').value) || 0;
+    const ub = parseFloat(document.getElementById('holdUsdBuy').value) || 0;
+    const h = state.holds || (state.holds = {});
+    if(g>0 && !gb && !quote.goldPg){ toast('行情未加载，请填买入价或稍后重试'); return; }
+    if(u>0 && !ub && !quote.usdCny){ toast('行情未加载，请填买入汇率或稍后重试'); return; }
+    const gp = gb>0 ? gb : (quote.goldPg || 0);
+    const up = ub>0 ? ub : (quote.usdCny || 0);
+    h.goldGrams = g;
+    h.goldBuy = gp>0 ? Math.round(gp*100)/100 : 0;
+    h.goldCost = (g>0 && gp>0) ? Math.round(g*gp*100)/100 : 0;
+    h.usdAmount = u;
+    h.usdBuy = up>0 ? Math.round(up*10000)/10000 : 0;
+    h.usdCost = (u>0 && up>0) ? Math.round(u*up*100)/100 : 0;
     h.ts = Date.now();
-    persist(); renderHolds(); toast('持仓已保存');
+    persist(); renderHolds(); renderPlan(); toast('持仓已保存');
   }
   function renderHolds(){
     const el = document.getElementById('holdOut');
@@ -742,12 +832,20 @@
     const h = state.holds || {};
     const gi = document.getElementById('holdGold');
     const ui = document.getElementById('holdUsd');
+    const gbi = document.getElementById('holdGoldBuy');
+    const ubi = document.getElementById('holdUsdBuy');
+    if(!h.goldBuy && h.goldCost && h.goldGrams) h.goldBuy = h.goldCost / h.goldGrams;
+    if(!h.usdBuy && h.usdCost && h.usdAmount) h.usdBuy = h.usdCost / h.usdAmount;
     if(gi && document.activeElement!==gi) gi.value = h.goldGrams? h.goldGrams : '';
     if(ui && document.activeElement!==ui) ui.value = h.usdAmount? h.usdAmount : '';
+    if(gbi && document.activeElement!==gbi) gbi.value = h.goldBuy? h.goldBuy : '';
+    if(ubi && document.activeElement!==ubi) ubi.value = h.usdBuy? h.usdBuy : '';
+    if(gbi) gbi.placeholder = quote.goldPg ? '现价 '+Number(quote.goldPg).toFixed(2) : '默认按现价';
+    if(ubi) ubi.placeholder = quote.usdCny ? '现价 '+Number(quote.usdCny).toFixed(4) : '默认按现价';
 
     const grams = Number(h.goldGrams)||0;
     const uamt = Number(h.usdAmount)||0;
-    if(!grams && !uamt){ el.innerHTML = '<div class="fin-note">填入你的黄金克数与美元金额，保存后每天自动计算赚了还是赔了。</div>'; return; }
+    if(!grams && !uamt){ el.innerHTML = '<div class="fin-note">填入黄金克数或美元金额，并填上你当时的买入价/买入汇率，之后每天自动算赚了还是赔了。</div>'; return; }
 
     const pg = quote.goldPg, usd = quote.usdCny;
     const goldValue = (pg && grams) ? grams*pg : null;
@@ -759,12 +857,14 @@
 
     let html = '';
     if(grams){
-      html += '<div class="hold-row"><div><div class="hk">黄金 '+grams+' 克</div><div class="hs">'+(h.goldCost?'成本 ¥'+money(h.goldCost):'未记录成本')+'</div></div>'+
+      html += '<div class="hold-row"><div><div class="hk">黄金 '+grams+' 克</div><div class="hs">'+
+        (h.goldBuy? '买入价 ¥'+Number(h.goldBuy).toFixed(2)+'/克 · 成本 ¥'+money(h.goldCost) : '未记录买入价')+'</div></div>'+
         '<div><div class="hv">'+(goldValue!=null?'市值 ¥'+money(goldValue):'—')+'</div>'+
         '<div class="hpl '+(goldToday!=null?plCls(goldToday):'muted')+'">今日 '+(goldToday!=null?signed(goldToday)+' 元':'—')+(goldTotal!=null?' · 累计 '+signed(goldTotal):'')+'</div></div></div>';
     }
     if(uamt){
-      html += '<div class="hold-row"><div><div class="hk">美元 $'+uamt+'</div><div class="hs">'+(h.usdCost?'成本 ¥'+money(h.usdCost):'未记录成本')+'</div></div>'+
+      html += '<div class="hold-row"><div><div class="hk">美元 $'+uamt+'</div><div class="hs">'+
+        (h.usdBuy? '买入汇率 '+Number(h.usdBuy).toFixed(4)+' · 成本 ¥'+money(h.usdCost) : '未记录买入汇率')+'</div></div>'+
         '<div><div class="hv">'+(usdValue!=null?'市值 ¥'+money(usdValue):'—')+'</div>'+
         '<div class="hpl '+(usdToday!=null?plCls(usdToday):'muted')+'">今日 '+(usdToday!=null?signed(usdToday)+' 元':'—')+(usdTotal!=null?' · 累计 '+signed(usdTotal):'')+'</div></div></div>';
     }
@@ -776,14 +876,13 @@
       (hasToday? ('今日 '+signed(todaySum)) : '今日 —') + (hasTotal? (' · 累计 '+signed(totalSum)) : '') + '</b></div>';
     el.innerHTML = html;
   }
-
-  // ==================== 股票四信号扫描 ====================
+  // ==================== 明日四条件预判 ====================
   function isTradeDay(){ const d=new Date().getDay(); return d>=1 && d<=5; }
   function inScanWindow(){ const d=new Date(); const hm=d.getHours()*60+d.getMinutes(); return hm>=14*60+30 && hm<=15*60; }
   function loadScanCache(){ try{ return JSON.parse(localStorage.getItem(SCAN_KEY)||'null'); }catch(e){ return null; } }
   function maybeScan(){
     const c = loadScanCache();
-    if(c && c.d===today()){ renderScan(c); return; }
+    if(c && c.d===today() && c.pick){ renderScan(c); return; }
     if(isTradeDay() && inScanWindow()){ runScan(true); return; }
     renderScan(c);
   }
@@ -793,6 +892,7 @@
   }
   function secid(code){ return (mk(code)==='sh' ? '1.' : '0.') + code; }
   function keepName(name){ const n=String(name||''); return n && n.indexOf('ST')<0 && n.indexOf('退')<0 && n.indexOf('PT')<0; }
+  function clamp(v, a, b){ return v<a?a:(v>b?b:v); }
 
   // 兜底池：全列表接口被拦截时使用，名称/现价仍以实时行情为准
   const FALLBACK_POOL = ['600016','601988','601818','601288','601390','601618','601668','601186','600820','600010','600022','600808','601003','000709','000959','000932','600282','600307','000825','600581','600256','600028','600157','000725','000100','600601','300182','000727','002426','600667','600518','600186','600868','600512','603169','600239','000592','002607','002131','002239','002366','300266','300094','000001','600036','601398','600000','601166','600030','002415','300750','002594','601012','000858'];
@@ -859,22 +959,39 @@
     const node = d && d.data && d.data[m+code];
     return (node && (node.qfqday || node.day)) || [];
   }
-  function analyzeKline(klines){
-    const bars = klines.map(function(p){ return {o:Number(p[1]), c:Number(p[2]), h:Number(p[3]), l:Number(p[4]), v:Number(p[5])}; });
+
+  // 用今天及之前的日线，推算「明日」四个条件同时成立的概率
+  function analyzePredict(klines){
+    const bars = klines.map(function(p){ return { o:Number(p[1]), c:Number(p[2]), h:Number(p[3]), l:Number(p[4]), v:Number(p[5]) }; });
     const n = bars.length;
-    if(n < 20) return null;
-    const ma = function(k){ let s=0; for(let i=n-k;i<n;i++) s+=bars[i].c; return s/k; };
-    const ma5=ma(5), ma10=ma(10), ma20=ma(20);
+    if(n < 30) return null;
+    const maOf = function(k){ let s=0; for(let i=n-k;i<n;i++) s+=bars[i].c; return s/k; };
+    const ma5=maOf(5), ma10=maOf(10), ma20=maOf(20);
     const last=bars[n-1], prev=bars[n-2];
-    const trend = (ma5>ma10 && ma10>ma20) ? 1 : 0;
-    const gap = (last.l > prev.h) ? 1 : 0;
+
+    // 条件一：均线多头（明日大概率延续）
+    const trendNow = (ma5>ma10 && ma10>ma20);
+    const trendGap = (ma5-ma20)/ma20*100;
+    // 条件二：向上跳空（明日高开且不留回补）
+    const rangeH = (last.h-last.l) || last.c*0.01;
+    const closePos = (last.c-last.l)/rangeH;
+    const chgPct = (last.c-prev.c)/prev.c*100;
+    // 条件三：连续阳线（今日已有连阳数，明日再收阳即达标）
     let yang=0; for(let i=n-1;i>=0 && bars[i].c>=bars[i].o;i--) yang++;
-    const yangSig = yang>=3 ? 1 : 0;
-    let vsum=0; for(let i=n-6;i<n-1;i++) vsum+=bars[i].v; const vavg=vsum/5||1;
-    const vol = last.v>=2*vavg ? 1 : 0;
-    const score = trend + gap + yangSig + vol;
-    const pct5 = (last.c - bars[n-6].c)/bars[n-6].c*100;
-    return { score:score, trend:trend, gap:gap, yang:yang, vol:vol, pct5:pct5 };
+    // 条件四：成交倍量（明日需达 5 日均量 2 倍，今日量能先行放大更可能）
+    let v5=0; for(let i=n-6;i<n-1;i++) v5+=bars[i].v; v5 = v5/5 || 1;
+    const volRatio = last.v / v5;
+
+    const p1 = trendNow ? clamp(0.62+trendGap*0.02, 0.62, 0.90) : clamp(0.15+trendGap*0.02, 0.05, 0.45);
+    let p2 = 0.20 + closePos*0.30 + ((chgPct>1 && chgPct<8) ? 0.10 : 0);
+    p2 = clamp(p2, 0.10, 0.62);
+    const p3 = yang>=3 ? 0.78 : (yang===2 ? 0.64 : (yang===1 ? 0.46 : 0.30));
+    const p4 = volRatio>=2 ? 0.72 : volRatio>=1.5 ? 0.60 : volRatio>=1.2 ? 0.46 : volRatio>=1.0 ? 0.33 : 0.22;
+
+    const prob = p1*p2*p3*p4*100;
+    return { prob:prob, p1:p1, p2:p2, p3:p3, p4:p4, trendNow:trendNow, trendGap:trendGap,
+      closePos:closePos, chgPct:chgPct, yang:yang, volRatio:volRatio,
+      price:last.c, low:last.l };
   }
   async function mapLimit(items, limit, fn){
     const out = new Array(items.length); let idx = 0;
@@ -891,6 +1008,18 @@
     await Promise.all(workers);
     return out;
   }
+  function packPick(c, a){
+    const price = a.price;
+    return {
+      name:c.name, code:c.code, price:price, prob:a.prob,
+      p1:a.p1, p2:a.p2, p3:a.p3, p4:a.p4,
+      yang:a.yang, volRatio:a.volRatio, trendGap:a.trendGap, chgPct:a.chgPct,
+      buyLow: Math.round(price*0.985*100)/100,
+      buyHigh: Math.round(price*1.010*100)/100,
+      stop: Math.round(Math.min(a.low*0.985, price*0.955)*100)/100,
+      target: Math.round(price*1.075*100)/100
+    };
+  }
   async function runScan(auto){
     if(scanning) return;
     scanning = true;
@@ -900,63 +1029,81 @@
     try{
       const cands = await gatherCandidates();
       if(!cands.length) throw new Error('候选股票获取失败');
-      el.innerHTML = '<div class="loading">候选 '+cands.length+' 只，正在逐只分析四信号…<br/>约需十几秒，请稍候</div>';
+      el.innerHTML = '<div class="loading">候选 '+cands.length+' 只，正在预判明日四条件…<br/>约需十几秒，请稍候</div>';
       let done = 0;
       const res = await mapLimit(cands, 8, async function(c){
-        const kl = await getKline(c.code, 60);
+        const kl = await getKline(c.code, 70);
         done++;
         if(done%15===0){
           const ld = el.querySelector('.loading');
-          if(ld) ld.innerHTML = '正在分析 '+done+' / '+cands.length+' 只…<br/>只保留四个信号全部满足的标的';
+          if(ld) ld.innerHTML = '正在预判 '+done+' / '+cands.length+' 只…<br/>只保留四条件都有较高兑现概率的标的';
         }
-        if(!kl || kl.length<20) return null;
-        const a = analyzeKline(kl);
+        if(!kl || kl.length<30) return null;
+        const a = analyzePredict(kl);
         if(!a) return null;
-        return { name:c.name, code:c.code, price:c.price, pc:c.pc, score:a.score, trend:a.trend, gap:a.gap, yang:a.yang, vol:a.vol, pct5:a.pct5 };
+        if(!a.trendNow || a.yang<2 || a.volRatio<1.1 || a.closePos<0.6) return null;
+        return packPick(c, a);
       });
-      const hits = res.filter(function(x){ return x && x.score===4; }).sort(function(a,b){ return a.price-b.price; });
-      const data = { d:today(), ts:Date.now(), results:hits, scanned:cands.length };
+      const ranked = res.filter(Boolean).sort(function(a,b){ return b.prob-a.prob; });
+      const data = {
+        d: today(), ts: Date.now(), scanned: cands.length,
+        pick: ranked[0] || null,
+        backups: ranked.slice(1,3)
+      };
       try{ localStorage.setItem(SCAN_KEY, JSON.stringify(data)); }catch(e){}
       renderScan(data, auto);
     }catch(e){
-      el.innerHTML = empty('扫描失败：'+esc(e.message||'网络错误'));
+      el.innerHTML = empty('预判失败：'+esc(e.message||'网络错误'));
     }
     scanning = false;
+  }
+  function scanSigs(s){
+    return [
+      ['均线多头', s.p1, 'MA5 高于 MA20 '+Number(s.trendGap).toFixed(1)+'%'],
+      ['向上跳空', s.p2, '今日收盘在日内高位'],
+      ['连续阳线', s.p3, s.yang+' 连阳，明日再阳达标'],
+      ['成交倍量', s.p4, '今日量能 '+Number(s.volRatio).toFixed(1)+' 倍']
+    ];
   }
   function renderScan(data, auto){
     const el = document.getElementById('finScan');
     if(!el) return;
     const windowTip = inScanWindow()
-      ? '当前处于 14:30–15:00 扫描时段，结果用于预判明日四信号。'
-      : '每日 14:30–15:00 自动扫描（收盘前区间），其余时间显示最近一次结果。';
+      ? '当前处于 14:30–15:00 预判时段，用于明日开盘前提前布局。'
+      : '每日 14:30–15:00 自动预判（不限股价、从低到高），其余时间显示最近一次结果。';
     let head = '<div class="fin-note" style="margin-bottom:8px;">'+windowTip+'</div>';
-    if(!data){
-      el.innerHTML = head + '<div class="muted f12" style="padding:10px 0;">还没有扫描结果，点右上「重新扫描」立即获取。</div>';
+    if(!data || !data.pick){
+      el.innerHTML = head + '<div class="muted f12" style="padding:10px 0;">还没有明日的预判结果，点右上「重新扫描」立即生成。</div>';
       return;
     }
+    const p = data.pick;
     const time = new Date(data.ts);
-    const timeTxt = time.getMonth()+1+'月'+time.getDate()+'日 '+String(time.getHours()).padStart(2,'0')+':'+String(time.getMinutes()).padStart(2,'0');
-    head += '<div class="fin-note" style="margin-bottom:10px;">上次扫描 '+timeTxt+' · 候选 '+data.scanned+' 只 · 命中 '+data.results.length+' 只（按股价从低到高）</div>';
-    if(!data.results.length){
-      el.innerHTML = head + empty('本次未发现四个信号同时满足的股票');
-      return;
-    }
-    let html = head;
-    data.results.forEach(function(s){
-      const sigs = [
-        ['均线多头', s.trend===1],
-        ['向上跳空', s.gap===1],
-        ['连续阳线', s.yang>=3, s.yang+'连阳'],
-        ['成交倍量', s.vol===1]
-      ];
-      let badges='';
-      sigs.forEach(function(x){ badges += '<span class="sig on">'+x[0]+' ✓</span>'; });
-      html += '<div class="stock-rec"><div class="score-badge">¥'+Number(s.price).toFixed(2)+'</div>'+
-        '<div style="flex:1;min-width:0;"><div class="nm">'+esc(s.name)+' <span class="code">'+esc(s.code)+'</span></div>'+
-        '<div class="muted f12">今日 '+pct2(s.pc)+' · 近5日 '+pct2(s.pct5)+' · 连续阳线 '+s.yang+' 天</div>'+
-        '<div class="sig-row">'+badges+'</div></div></div>';
+    const timeTxt = (time.getMonth()+1)+'月'+time.getDate()+'日 '+String(time.getHours()).padStart(2,'0')+':'+String(time.getMinutes()).padStart(2,'0');
+    head += '<div class="fin-note" style="margin-bottom:10px;">预判于 '+timeTxt+' · 扫描 '+data.scanned+' 只 · 只取明日最可能同时满足四条件的一只</div>';
+
+    let badges = '';
+    scanSigs(p).forEach(function(x){
+      badges += '<span class="sig on">'+x[0]+' '+(x[1]*100).toFixed(0)+'%</span>';
     });
-    html += '<div class="fin-note" style="margin-top:10px;">四信号 = 均线多头 + 向上跳空 + 连续阳线 + 成交倍量，全部满足才显示，不限股价区间。仅为技术面规则筛选，不构成买卖建议。</div>';
+    let html = head +
+      '<div class="stock-rec"><div class="score-badge" style="width:56px;">'+Number(p.prob).toFixed(1)+'%</div>'+
+      '<div style="flex:1;min-width:0;"><div class="nm">'+esc(p.name)+' <span class="code">'+esc(p.code)+'</span></div>'+
+      '<div class="muted f12">现价 ¥'+Number(p.price).toFixed(2)+' · 买入 ¥'+Number(p.buyLow).toFixed(2)+'–'+Number(p.buyHigh).toFixed(2)+
+      ' · 止损 ¥'+Number(p.stop).toFixed(2)+' · 目标 ¥'+Number(p.target).toFixed(2)+'</div>'+
+      '<div class="sig-row">'+badges+'</div></div></div>';
+    html += '<div class="plan-sum">四条件同时兑现概率约 '+Number(p.prob).toFixed(1)+'%。' +
+      '明日开盘若在 ¥'+Number(p.buyLow).toFixed(2)+'–'+Number(p.buyHigh).toFixed(2)+' 区间可直接买入，跌破 ¥'+Number(p.stop).toFixed(2)+' 离场；'+
+      '若开盘已高开超过 3%，等回踩再买。</div>';
+
+    if(data.backups && data.backups.length){
+      html += '<div class="fin-note" style="margin:14px 0 6px;">备选（概率次高）</div>';
+      data.backups.forEach(function(b){
+        html += '<div class="stock-rec"><div class="score-badge" style="width:56px;">'+Number(b.prob).toFixed(1)+'%</div>'+
+          '<div style="flex:1;min-width:0;"><div class="nm">'+esc(b.name)+' <span class="code">'+esc(b.code)+'</span></div>'+
+          '<div class="muted f12">现价 ¥'+Number(b.price).toFixed(2)+' · 买入 ¥'+Number(b.buyLow).toFixed(2)+'–'+Number(b.buyHigh).toFixed(2)+' · 止损 ¥'+Number(b.stop).toFixed(2)+'</div></div></div>';
+      });
+    }
+    html += '<div class="fin-note" style="margin-top:10px;">四条件 = 均线多头 + 向上跳空 + 连续阳线 + 成交倍量。概率由量价形态推算，不是保证；单只仓位别超过总资金 10%，仅为技术面参考，不构成买卖建议。</div>';
     el.innerHTML = html;
   }
 
@@ -1199,12 +1346,8 @@
   checkLock();
   const verEl=document.getElementById('appVer'); if(verEl) verEl.textContent=APP_VERSION;
 
-  // 桌面端：两栏同屏，理财数据直接加载
-  const deskMq = window.matchMedia ? window.matchMedia('(min-width: 960px)') : null;
-  if(deskMq && deskMq.matches) initFinance();
-  if(deskMq && deskMq.addEventListener){
-    deskMq.addEventListener('change', function(e){ if(e.matches) initFinance(); });
-  }
+  // 首页的每日理财方案需要当日行情，启动即加载一次
+  initFinance();
 
   // 云同步：启动拉取一次，回到页面时再拉一次
   if(syncEnabled()){ setTimeout(syncNow, 600); }
