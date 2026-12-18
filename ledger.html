@@ -10,8 +10,8 @@
 <meta name="mobile-web-app-capable" content="yes" />
 <title>理财本</title>
 <link rel="icon" type="image/svg+xml" href="icon.svg" />
-<link rel="apple-touch-icon" href="icon.png" />
-<link rel="manifest" href='data:application/manifest+json,{"name":"理财本","short_name":"理财本","start_url":".","display":"standalone","background_color":"%23ffffff","theme_color":"%231a1a1a","icons":[{"src":"icon.svg","sizes":"any","type":"image/svg+xml"},{"src":"icon.png","sizes":"512x512","type":"image/png"}]}' />
+<link rel="apple-touch-icon" href="icon-180.png" />
+<link rel="manifest" href='data:application/manifest+json,{"name":"理财本","short_name":"理财本","start_url":".","display":"standalone","background_color":"%23ffffff","theme_color":"%231a1a1a","icons":[{"src":"icon.svg","sizes":"any","type":"image/svg+xml"},{"src":"icon.png","sizes":"512x512","type":"image/png"},{"src":"icon-180.png","sizes":"180x180","type":"image/png"}]}' />
 <style>
   :root {
     --ink: #1a1a1a;
@@ -289,9 +289,11 @@
     </div>
   </div>
   <div class="field">
-    <label>访问密码（可选，设置后每次打开需输入）</label>
-    <input id="lockNew" type="password" placeholder="留空则不设密码" autocomplete="new-password" />
-    <button class="btn ghost" style="margin-top:10px;" onclick="saveLock()">保存访问密码</button>
+    <label>账号登录（可选，设置后每次打开需输入账号和密码）</label>
+    <input id="acctUser" type="text" placeholder="账号，例如 manai" autocomplete="username" />
+    <input id="lockNew" type="password" placeholder="密码（留空=关闭登录）" autocomplete="new-password" style="margin-top:10px;" />
+    <button class="btn ghost" style="margin-top:10px;" onclick="saveLock()">保存账号与密码</button>
+    <div class="muted f12" id="acctState" style="margin-top:8px;line-height:1.7;"></div>
   </div>
   <div class="field">
     <label>云同步（手机与电脑互通，GitHub 私有 Gist）</label>
@@ -302,6 +304,7 @@
       <button class="btn ghost" style="width:auto;padding:15px 20px;" onclick="syncClear()">断开</button>
     </div>
     <div class="muted f12" id="syncState" style="margin-top:8px;line-height:1.7;">未开启。电脑与手机填同一个 Token 和同步码即可互通，数据存你自己账号的私有 Gist。</div>
+    <div class="muted f12" id="syncSaved" style="margin-top:8px;line-height:1.9;"></div>
   </div>
   <div class="field">
     <label>关于</label>
@@ -323,13 +326,14 @@
 
 <div class="lock" id="lockScreen" style="display:none;">
   <div class="lock-card">
-    <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#d4af37" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
-    <h4>已锁定</h4>
-    <input id="lockInput" type="password" placeholder="请输入访问密码" autocomplete="off" onkeydown="if(event.key==='Enter')unlockCheck()" />
-    <button class="btn" onclick="unlockCheck()">解锁</button>
+    <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#c9a227" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+    <h4 id="loginTitle">登录</h4>
+    <input id="loginUser" type="text" placeholder="账号" autocomplete="username" style="margin-bottom:10px;" />
+    <input id="lockInput" type="password" placeholder="密码" autocomplete="current-password" onkeydown="if(event.key==='Enter')unlockCheck()" />
+    <button class="btn" onclick="unlockCheck()">登录</button>
     <div class="muted f12" id="lockErr" style="color:#ef4444;min-height:16px;margin-top:8px;"></div>
     <div class="muted f12" style="margin-top:6px;">
-      <span style="text-decoration:underline;cursor:pointer;" onclick="forgetLock()">忘记密码？清除本机密码</span>
+      <span style="text-decoration:underline;cursor:pointer;" onclick="forgetLock()">忘记账号密码？重置本机登录</span>
     </div>
   </div>
 </div>
@@ -338,7 +342,7 @@
 (function(){
   "use strict";
   const KEY = 'ledger_v1';
-  const APP_VERSION = '5.2.0';
+  const APP_VERSION = '5.3.0';
   const COLORS = ['#d4af37','#b8860b','#0ea5e9','#10b981','#f59e0b','#ef4444','#e6c15c','#14b8a6','#c9a227','#f97316'];
   let state = load();
   let view = 'home';
@@ -1108,7 +1112,7 @@
   }
 
   // ---------- 设置 / 备份 ----------
-  function openSettings(){ renderSyncBox(); show('ovlSettings','sheetSettings'); }
+  function openSettings(){ renderSyncBox(); renderAcct(); show('ovlSettings','sheetSettings'); }
   function closeSettings(){ hide('ovlSettings','sheetSettings'); }
   function exportData(){
     const blob = new Blob([JSON.stringify(state,null,2)],{type:'application/json'});
@@ -1148,47 +1152,95 @@
 
   // ---------- 访问密码 ----------
   const LOCK_STORE='app_lock';
-  function isLocked(){ try{ return !!localStorage.getItem(LOCK_STORE); }catch(e){ return false; } }
-  function checkLock(){
-    if(!isLocked()) return;
-    try{ if(sessionStorage.getItem('app_unlocked')==='1') return; }catch(e){}
-    const l=document.getElementById('lockScreen'); if(l) l.style.display='flex';
+  function acctConf(){
+    try{
+      const raw = localStorage.getItem(LOCK_STORE);
+      if(!raw) return null;
+      if(raw[0]==='{') return JSON.parse(raw);
+      return { u:'', s:'', h:raw, legacy:true };
+    }catch(e){ return null; }
   }
-  async function hashPw(v){
+  function isLocked(){ return !!acctConf(); }
+  function checkLock(){
+    const a = acctConf();
+    if(!a) return;
+    try{ if(sessionStorage.getItem('app_unlocked')==='1') return; }catch(e){}
+    const l = document.getElementById('lockScreen'); if(!l) return;
+    const u = document.getElementById('loginUser'); if(u) u.value = a.u || '';
+    const t = document.getElementById('loginTitle'); if(t) t.textContent = a.u ? '登录 · '+a.u : '登录';
+    l.style.display='flex';
+  }
+  function newSalt(){
+    let s=''; const arr=new Uint8Array(8);
+    try{ crypto.getRandomValues(arr); }catch(e){}
+    for(let i=0;i<8;i++){ s += ((arr[i]||Math.floor(Math.random()*256))&255).toString(16).padStart(2,'0'); }
+    return s;
+  }
+  async function hashPw(v, salt){
+    const raw = 'ledger:' + (salt ? salt+':'+v : v);
     try{
       if(window.crypto && crypto.subtle){
-        const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('ledger:'+v));
+        const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(raw));
         return 'sha256:'+Array.from(new Uint8Array(buf)).map(function(b){ return b.toString(16).padStart(2,'0'); }).join('');
       }
     }catch(e){}
-    let h=5381; for(let i=0;i<v.length;i++){ h=((h<<5)+h+v.charCodeAt(i))>>>0; }
+    let h=5381; for(let i=0;i<raw.length;i++){ h=((h<<5)+h+raw.charCodeAt(i))>>>0; }
     return 'djb2:'+h.toString(16);
   }
   async function unlockCheck(){
-    const inp=document.getElementById('lockInput');
-    let saved=''; try{ saved=localStorage.getItem(LOCK_STORE)||''; }catch(e){}
-    const ok = saved ? (inp && (inp.value===saved || saved===await hashPw(inp.value))) : false;
-    if(inp && ok){
-      try{ sessionStorage.setItem('app_unlocked','1'); }catch(e){}
-      document.getElementById('lockScreen').style.display='none';
-      inp.value='';
-      document.getElementById('lockErr').textContent='';
+    const a = acctConf();
+    if(!a) return;
+    const uEl = document.getElementById('loginUser');
+    const pEl = document.getElementById('lockInput');
+    const err = document.getElementById('lockErr');
+    const u = ((uEl&&uEl.value)||'').trim();
+    const p = (pEl&&pEl.value)||'';
+    let ok = false;
+    if(a.legacy){
+      if(p) ok = (p===a.h) || ((await hashPw(p))===a.h);
     }else{
-      document.getElementById('lockErr').textContent='密码错误';
+      if(u.toLowerCase() !== String(a.u||'').toLowerCase()){ if(err) err.textContent='账号或密码错误'; return; }
+      if(p) ok = (await hashPw(p, a.s||''))===a.h;
     }
+    if(ok){
+      try{ sessionStorage.setItem('app_unlocked','1'); }catch(e){}
+      const l=document.getElementById('lockScreen'); if(l) l.style.display='none';
+      if(pEl) pEl.value='';
+      if(err) err.textContent='';
+    }else if(err){ err.textContent='账号或密码错误'; }
+  }
+  function renderAcct(){
+    const a = acctConf();
+    const uEl = document.getElementById('acctUser');
+    if(uEl && a && a.u) uEl.value = a.u;
+    const el = document.getElementById('acctState');
+    if(!el) return;
+    el.textContent = a
+      ? ('已设置账号：'+(a.u||'（旧版密码）')+'，每次打开需登录。')
+      : '未设置账号，打开后直接进入。';
   }
   function forgetLock(){
-    if(!confirm('清除本机访问密码？账本数据不会被删除。')) return;
+    if(!confirm('重置本机登录？账本数据不会被删除，重置后可在设置里重新设置账号。')) return;
     try{ localStorage.removeItem(LOCK_STORE); sessionStorage.setItem('app_unlocked','1'); }catch(e){}
-    document.getElementById('lockScreen').style.display='none';
-    toast('已清除本机密码');
+    const l=document.getElementById('lockScreen'); if(l) l.style.display='none';
+    renderAcct(); toast('已重置本机登录');
   }
   async function saveLock(){
-    const el=document.getElementById('lockNew');
-    const v=(el && el.value)||'';
-    try{ if(v){ localStorage.setItem(LOCK_STORE, await hashPw(v)); } else { localStorage.removeItem(LOCK_STORE); } }catch(e){}
-    if(el) el.value='';
-    toast(v?'访问密码已设置':'已取消访问密码');
+    const uEl = document.getElementById('acctUser');
+    const pEl = document.getElementById('lockNew');
+    const u = ((uEl&&uEl.value)||'').trim();
+    const p = (pEl&&pEl.value)||'';
+    if(p && !u){ toast('请先填账号'); return; }
+    try{
+      if(!p){ localStorage.removeItem(LOCK_STORE); }
+      else{
+        const s = newSalt();
+        localStorage.setItem(LOCK_STORE, JSON.stringify({ u:u, s:s, h:await hashPw(p,s), ts:Date.now() }));
+      }
+    }catch(e){}
+    if(pEl) pEl.value='';
+    renderAcct();
+    toast(p ? ('已设置账号 '+u) : '已关闭登录');
   }
 
   // ---------- 云同步：GitHub 私有 Gist ----------
@@ -1202,11 +1254,34 @@
   }
   function syncEnabled(){ const c=syncConf(); return !!(c.token && c.gist); }
   function syncStatus(html){ const el=document.getElementById('syncState'); if(el) el.innerHTML=html; }
+  let tokenShown=false;
+  function toggleToken(){
+    tokenShown = !tokenShown;
+    renderSyncBox();
+  }
+  function copyGist(){
+    const c=syncConf();
+    if(!c.gist){ toast('本机还没有同步码'); return; }
+    try{
+      navigator.clipboard.writeText(c.gist).then(function(){ toast('同步码已复制'); }, function(){ toast('同步码：'+c.gist); });
+    }catch(e){ toast('同步码：'+c.gist); }
+  }
   function renderSyncBox(){
     const c=syncConf();
     const ti=document.getElementById('syncToken'), gi=document.getElementById('syncGist');
-    if(ti) ti.value=c.token;
+    if(ti){ ti.value=c.token; ti.type = tokenShown ? 'text' : 'password'; }
     if(gi) gi.value=c.gist;
+    const sv=document.getElementById('syncSaved');
+    if(sv){
+      const link='text-decoration:underline;cursor:pointer;';
+      if(!c.token && !c.gist){ sv.innerHTML='本机还没有保存同步信息。'; }
+      else{
+        sv.innerHTML =
+          'Token：'+(c.token ? (tokenShown? esc(c.token) : '已保存（'+esc(c.token.slice(0,4))+'…'+esc(c.token.slice(-4))+'）') : '未填')+
+          (c.token? ' · <span style="'+link+'" onclick="toggleToken()">'+(tokenShown?'隐藏':'显示')+'</span>' : '')+
+          '<br/>同步码：'+(c.gist? '<b>'+esc(c.gist)+'</b> · <span style="'+link+'" onclick="copyGist()">复制</span>' : '未生成');
+      }
+    }
     if(!syncEnabled()){
       syncStatus('未开启。电脑与手机填同一个 Token 和同步码即可互通，数据存你自己账号的私有 Gist。');
       return;
@@ -1376,6 +1451,7 @@
   window.refreshFinance=refreshFinance; window.saveHolds=saveHolds; window.runScan=runScan;
   window.openSettings=openSettings; window.closeSettings=closeSettings; window.exportData=exportData; window.exportCSV=exportCSV;
   window.importData=importData; window.clearAll=clearAll; window.saveLock=saveLock; window.unlockCheck=unlockCheck; window.checkUpdate=checkUpdate; window.forgetLock=forgetLock;
+  window.openRecords=openRecords; window.closeRecords=closeRecords; window.toggleToken=toggleToken; window.copyGist=copyGist;
   window.syncSave=syncSave; window.syncClear=syncClear;
 })();
 </script>
